@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Game Weather{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Game Weather · Open-Meteo</p>
+    <h1>Game Day Weather</h1>
+  </div>
+</div>
+
+<section class="card">
+  <form method="post" action="{{ url_for('weather_lookup') }}" class="weather-form" data-loading-form data-validate="weather" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="w-location">Location</label>
+      <input id="w-location" name="location" maxlength="80" required value="{{ query.location }}" placeholder="City, State (e.g. Auburn, AL)">
+    </div>
+    <div class="field">
+      <label for="w-date">Date</label>
+      <input id="w-date" name="date" type="date" required value="{{ query.date }}">
+    </div>
+    <button class="btn btn-primary" type="submit" data-submit>{{ '↻ Refresh Weather' if result or error else 'Get Weather' }}</button>
+  </form>
+  {% if active_game %}
+  <form method="post" action="{{ url_for('weather_lookup') }}" class="inline-form" data-loading-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="location" value="{{ active_game.location }}">
+    <input type="hidden" name="date" value="{{ active_game.game_date }}">
+    <button class="link-btn" type="submit">Use the selected game: {{ active_game.location }} on {{ active_game.game_date }}</button>
+  </form>
+  {% endif %}
+  <div class="loading" data-loading hidden><span class="spinner"></span><span>Contacting the weather service…</span></div>
+</section>
+
+{% if error %}
+<div class="flash flash-error"><span>{{ error }}</span></div>
+{% endif %}
+
+{% if result %}
+  {% if result.message %}
+  <section class="card">
+    <h2 class="card-title">{{ result.place }} · {{ result.date }}</h2>
+    <p>{{ result.message }}</p>
+  </section>
+  {% else %}
+  <section class="card weather-card">
+    <div class="weather-head">
+      <div>
+        <span class="pill {{ 'pill-blue' if result.kind in ['current', 'forecast'] else '' }}">{{ result.label }}</span>
+        <h2>{{ result.place }}</h2>
+        <p class="muted">{{ result.date }} · {{ result.condition }}</p>
+      </div>
+      <div class="weather-temp">{{ (result.temperature | round | int) if result.temperature is not none else 'n/a' }}°F</div>
+    </div>
+    <div class="stat-grid weather-grid">
+      <div class="stat-card"><span class="stat-label">High / Low</span><span class="stat-value">{{ result.high | round | int if result.high is not none else 'n/a' }}° / {{ result.low | round | int if result.low is not none else 'n/a' }}°</span></div>
+      <div class="stat-card"><span class="stat-label">{{ 'Wind Speed' if result.kind == 'current' else 'Max Wind' }}</span><span class="stat-value">{{ result.wind_speed if result.wind_speed is not none else 'n/a' }} <small>mph</small></span></div>
+      <div class="stat-card"><span class="stat-label">Wind Gusts</span><span class="stat-value">{{ result.wind_gusts if result.wind_gusts is not none else 'n/a' }} <small>mph</small></span></div>
+      <div class="stat-card"><span class="stat-label">Precip. Chance</span><span class="stat-value">{{ (result.precipitation_probability ~ '%') if result.precipitation_probability is not none else 'n/a' }}</span>
+        {% if result.precipitation_probability is none %}<span class="stat-sub">Not available for {{ 'recorded' if result.kind in ['historical', 'recent_past'] else 'this' }} data</span>{% endif %}</div>
+      <div class="stat-card"><span class="stat-label">Precipitation</span><span class="stat-value">{{ result.precipitation if result.precipitation is not none else 'n/a' }} <small>in</small></span></div>
+    </div>
+    <h3 class="sub-title">Coaching Considerations</h3>
+    <ul class="consider-list">
+      {% for note in result.considerations %}<li>{{ note }}</li>{% endfor %}
+    </ul>
+    <p class="muted small footnote">
+      {% if result.kind == 'current' %}Current conditions right now at this location.
+      {% elif result.kind == 'forecast' %}This is a forecast and can change. Check again closer to kickoff.
+      {% else %}This is recorded historical weather for a past date.{% endif %}
+      Weather is one planning factor and does not predict how a game will go. Data from Open-Meteo.com.
+    </p>
+  </section>
+  {% endif %}
+{% elif not error %}
+<div class="empty-inline card"><p>Enter a location and date, or use the selected game, to see weather and planning notes.</p></div>
+{% endif %}
+{% endblock %}

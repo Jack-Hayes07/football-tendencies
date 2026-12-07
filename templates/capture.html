@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Live Play Entry{% endblock %}
+{% block content %}
+{% if not game %}
+  <div class="empty-state">
+    <div class="empty-icon">🏈</div>
+    <h1>Create a game first</h1>
+    <p>Plays are saved to a game. Create one and you can start recording right away.</p>
+    <a class="btn btn-primary" href="{{ url_for('games') }}">Create a Game</a>
+  </div>
+{% else %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Live Play Entry</p>
+    <h1>vs {{ game.opponent }}</h1>
+  </div>
+  <a class="btn btn-ghost" href="{{ url_for('dashboard') }}">View Dashboard</a>
+</div>
+
+<div class="capture-layout">
+  <section class="card">
+    {% set v = form %}
+    {% set form_action = url_for('add_play') %}
+    {% set submit_label = 'Save Play' %}
+    {% include "_play_form.html" %}
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Recent Plays <span class="muted small">(newest first)</span></h2>
+    {% if recent %}
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead>
+          <tr><th>Qtr</th><th>D&amp;D</th><th>Spot</th><th>Play</th><th>Type</th><th class="num">Yds</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for p in recent %}
+          <tr>
+            <td>{{ 'OT' if p.quarter == 'OT' else 'Q' ~ p.quarter }}</td>
+            <td>{{ p.down }}&amp;{{ p.distance }}</td>
+            <td>{{ p.yard_line | yard_label }}</td>
+            <td>
+              <strong>{{ p.play_name or ('Band #' ~ p.band_number) }}</strong>
+              <span class="muted small block">{{ p.formation or 'Formation not entered' }}{% if p.band_number and p.play_name %} · #{{ p.band_number }}{% endif %}</span>
+              {% if p.touchdown %}<span class="pill pill-green">TD</span>{% endif %}
+              {% if p.turnover %}<span class="pill pill-red">TO</span>{% endif %}
+              {% if p.exclude_yards %}<span class="pill">Excluded</span>{% endif %}
+            </td>
+            <td><span class="pill {{ 'pill-run' if p.play_type == 'Run' else 'pill-pass' }}">{{ p.play_type }}{% if p.play_type == 'Pass' %}{{ ' ✓' if p.completed else ' ✗' }}{% endif %}</span></td>
+            <td class="num {{ 'positive' if p.yards > 0 else ('negative' if p.yards < 0) }}">{{ p.yards }}</td>
+            <td class="row-actions">
+              <a class="btn btn-xs btn-ghost" href="{{ url_for('edit_play', play_id=p.id) }}">Edit</a>
+              <form method="post" action="{{ url_for('delete_play', play_id=p.id) }}" data-confirm="Delete this play? This cannot be undone.">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="btn btn-xs btn-danger" type="submit">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-inline"><p>No plays yet for this game. Saved plays will appear here.</p></div>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}

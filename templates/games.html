@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Games{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Game Management</p>
+    <h1>Games</h1>
+  </div>
+</div>
+
+<div class="two-col">
+  <section class="card">
+    <h2 class="card-title">Create a New Game</h2>
+    <form method="post" action="{{ url_for('add_game') }}" class="form" data-validate="game" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="opponent">Opponent</label>
+        <input id="opponent" name="opponent" maxlength="60" required value="{{ form.opponent or '' }}" placeholder="e.g. Riverside Rams">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="game_date">Game Date</label>
+          <input id="game_date" name="game_date" type="date" required value="{{ form.game_date or today }}">
+        </div>
+        <div class="field">
+          <label>Home or Away</label>
+          <div class="toggle-group">
+            <label class="toggle"><input type="radio" name="home_away" value="Home" {{ 'checked' if form.home_away != 'Away' }}><span>Home</span></label>
+            <label class="toggle"><input type="radio" name="home_away" value="Away" {{ 'checked' if form.home_away == 'Away' }}><span>Away</span></label>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="location">Location</label>
+        <input id="location" name="location" maxlength="80" required value="{{ form.location or '' }}" placeholder="City, State (used for weather)">
+      </div>
+      <div class="form-errors" data-errors></div>
+      <button class="btn btn-primary btn-block" type="submit" data-submit>Create Game</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">All Games</h2>
+    {% if games %}
+    <div class="game-list">
+      {% for g in games %}
+      <div class="game-item {{ 'is-active' if active_game and g.id == active_game.id }}">
+        <div class="game-info">
+          <strong>vs {{ g.opponent }}</strong>
+          <span class="muted small">{{ g.game_date }} · {{ g.home_away }} · {{ g.location }}</span>
+          <span class="pill">{{ g.play_count }} plays</span>
+          {% if active_game and g.id == active_game.id %}<span class="pill pill-blue">Active</span>{% endif %}
+        </div>
+        <div class="game-actions">
+          {% if not (active_game and g.id == active_game.id) %}
+          <form method="post" action="{{ url_for('select_game', game_id=g.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+            <button class="btn btn-sm btn-primary" type="submit">Open</button>
+          </form>
+          {% endif %}
+          <a class="btn btn-sm btn-ghost" href="{{ url_for('edit_game', game_id=g.id) }}">Edit</a>
+          <form method="post" action="{{ url_for('delete_game', game_id=g.id) }}"
+                data-confirm="Delete the game vs {{ g.opponent }} and all {{ g.play_count }} of its plays? This cannot be undone.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-sm btn-danger" type="submit">Delete</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-inline">
+      <p>No games yet. Create one on the left to get started.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

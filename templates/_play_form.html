@@ -1,0 +1,120 @@
+{# Shared play form used by capture.html (new play) and edit_play.html (edit play).
+   `v` holds the current values: either the submitted form or a saved play. #}
+<form method="post" action="{{ form_action }}" class="form play-form" data-validate="play" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if submission_id %}<input type="hidden" name="submission_id" value="{{ submission_id }}">{% endif %}
+
+  <div class="form-section">
+    <div class="field">
+      <span class="label">Quarter</span>
+      <div class="toggle-group big">
+        {% for q in ['1', '2', '3', '4', 'OT'] %}
+        <label class="toggle"><input type="radio" name="quarter" value="{{ q }}" {{ 'checked' if (v.quarter | string) == q }}><span>{{ 'OT' if q == 'OT' else 'Q' ~ q }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="label">Down</span>
+      <div class="toggle-group big">
+        {% for d in ['1', '2', '3', '4'] %}
+        <label class="toggle"><input type="radio" name="down" value="{{ d }}" {{ 'checked' if (v.down | string) == d }}><span>{{ {'1':'1st','2':'2nd','3':'3rd','4':'4th'}[d] }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="field-row three">
+      <div class="field">
+        <label for="distance">Distance</label>
+        <input id="distance" name="distance" type="number" inputmode="numeric" min="1" max="99" value="{{ v.distance if v.distance is not none else '' }}" placeholder="10">
+      </div>
+      <div class="field">
+        <label for="yard_line">Yard Line</label>
+        <input id="yard_line" name="yard_line" type="number" inputmode="numeric" min="-49" max="50" value="{{ v.yard_line if v.yard_line is not none else '' }}" placeholder="-25">
+        <span class="hint" data-yard-hint>Negative = own side, positive = opponent, 50 = midfield</span>
+      </div>
+      <div class="field">
+        <span class="label">Hash</span>
+        <div class="toggle-group">
+          <label class="toggle"><input type="radio" name="field_boundary" value="Field" {{ 'checked' if v.field_boundary == 'Field' }}><span>Field</span></label>
+          <label class="toggle"><input type="radio" name="field_boundary" value="Boundary" {{ 'checked' if v.field_boundary == 'Boundary' }}><span>Boundary</span></label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-section">
+    <div class="field-row">
+      <div class="field">
+        <label for="play_name">Play Name</label>
+        <input id="play_name" name="play_name" list="play-options" maxlength="40" value="{{ v.play_name or '' }}" placeholder="Pick or type a play" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="band_number">Wristband #</label>
+        <input id="band_number" name="band_number" maxlength="10" inputmode="numeric" value="{{ v.band_number or '' }}" placeholder="e.g. 24">
+      </div>
+    </div>
+    <p class="hint">A play name <strong>or</strong> wristband number is required. During a fast drive, enter only the band number and fill in the rest later.</p>
+    <div class="field-row">
+      <div class="field">
+        <label for="formation">Formation</label>
+        <input id="formation" name="formation" list="formation-options" maxlength="40" value="{{ v.formation or '' }}" placeholder="Pick or type a formation" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="motion">Motion</label>
+        <input id="motion" name="motion" list="motion-options" maxlength="40" value="{{ v.motion or '' }}" placeholder="Optional" autocomplete="off">
+      </div>
+    </div>
+    <datalist id="play-options">{% for o in options.plays %}<option value="{{ o }}">{% endfor %}</datalist>
+    <datalist id="formation-options">{% for o in options.formations %}<option value="{{ o }}">{% endfor %}</datalist>
+    <datalist id="motion-options">{% for o in options.motions %}<option value="{{ o }}">{% endfor %}</datalist>
+  </div>
+
+  <div class="form-section">
+    <div class="field">
+      <span class="label">Play Type</span>
+      <div class="toggle-group big two">
+        <label class="toggle toggle-run"><input type="radio" name="play_type" value="Run" {{ 'checked' if v.play_type == 'Run' }}><span>Run</span></label>
+        <label class="toggle toggle-pass"><input type="radio" name="play_type" value="Pass" {{ 'checked' if v.play_type == 'Pass' }}><span>Pass</span></label>
+      </div>
+    </div>
+
+    <div class="field" data-completion-field hidden>
+      <span class="label">Pass Result</span>
+      <div class="toggle-group two">
+        <label class="toggle"><input type="radio" name="completed" value="1" {{ 'checked' if (v.completed | string) == '1' }}><span>Complete</span></label>
+        <label class="toggle"><input type="radio" name="completed" value="0" {{ 'checked' if (v.completed | string) == '0' }}><span>Incomplete</span></label>
+      </div>
+    </div>
+
+    <div class="field-row three">
+      <div class="field">
+        <label for="yards">Yards Gained / Lost</label>
+        <div class="stepper">
+          <button type="button" class="step" data-step="-1" aria-label="Minus one yard">−</button>
+          <input id="yards" name="yards" type="number" inputmode="numeric" min="-99" max="99" value="{{ v.yards if v.yards is not none else '' }}" placeholder="0">
+          <button type="button" class="step" data-step="1" aria-label="Plus one yard">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="rushers">Defensive Rushers</label>
+        <input id="rushers" name="rushers" type="number" inputmode="numeric" min="0" max="11" value="{{ v.rushers if v.rushers is not none else '' }}" placeholder="Optional">
+      </div>
+      <div class="field">
+        <label for="clip_number">Film Clip #</label>
+        <input id="clip_number" name="clip_number" maxlength="20" value="{{ v.clip_number or '' }}" placeholder="Optional">
+      </div>
+    </div>
+
+    <div class="check-row">
+      <label class="check check-good"><input type="checkbox" name="touchdown" value="1" {{ 'checked' if v.touchdown }}><span>Touchdown</span></label>
+      <label class="check check-bad"><input type="checkbox" name="turnover" value="1" {{ 'checked' if v.turnover }}><span>Turnover</span></label>
+      <label class="check"><input type="checkbox" name="exclude_yards" value="1" {{ 'checked' if v.exclude_yards }}><span>Exclude yards from stats</span></label>
+    </div>
+  </div>
+
+  <div class="form-errors" data-errors>
+    {% for error in errors %}<p>{{ error }}</p>{% endfor %}
+  </div>
+  <button class="btn btn-primary btn-block btn-xl" type="submit" data-submit>{{ submit_label }}</button>
+</form>

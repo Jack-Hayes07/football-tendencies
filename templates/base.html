@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Football Tendencies{% endblock %} | Football Tendencies</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {# Shared layout: every page extends this file, so the sidebar, header and messages live in one place. #}
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="{{ url_for('dashboard') }}">
+        <span class="brand-mark">FT</span>
+        <span class="brand-text">Football<strong>Tendencies</strong></span>
+      </a>
+      {% set endpoint = request.endpoint %}
+      <nav class="nav">
+        <a href="{{ url_for('dashboard') }}" class="{{ 'active' if endpoint == 'dashboard' }}"><span class="nav-icon">▦</span>Dashboard</a>
+        <a href="{{ url_for('capture') }}" class="{{ 'active' if endpoint in ['capture', 'edit_play'] }}"><span class="nav-icon">＋</span>Live Play Entry</a>
+        <a href="{{ url_for('tendencies') }}" class="{{ 'active' if endpoint == 'tendencies' }}"><span class="nav-icon">◎</span>Tendencies</a>
+        <a href="{{ url_for('weather') }}" class="{{ 'active' if endpoint == 'weather' }}"><span class="nav-icon">☁</span>Game Weather</a>
+        <a href="{{ url_for('games') }}" class="{{ 'active' if endpoint in ['games', 'edit_game'] }}"><span class="nav-icon">☰</span>Games</a>
+      </nav>
+      <div class="sidebar-foot">
+        <p>Local demonstration prototype</p>
+      </div>
+    </aside>
+    <div class="nav-backdrop" id="nav-backdrop"></div>
+
+    <div class="main">
+      <header class="topbar no-print">
+        <button class="menu-toggle" id="menu-toggle" aria-label="Open navigation" aria-expanded="false">☰</button>
+        {% if all_games %}
+        <form class="game-switcher" method="post" action="{{ url_for('select_game', game_id=active_game.id) }}" data-select-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="next" value="{{ request.full_path if request.method == 'GET' else url_for('dashboard') }}">
+          <label for="game-select">Game</label>
+          <select id="game-select" data-game-select data-url-template="{{ url_for('select_game', game_id=0) }}">
+            {% for g in all_games %}
+            <option value="{{ g.id }}" {{ 'selected' if active_game and g.id == active_game.id }}>
+              vs {{ g.opponent }} · {{ g.game_date }}
+            </option>
+            {% endfor %}
+          </select>
+        </form>
+        {% else %}
+        <span class="muted">No games yet</span>
+        {% endif %}
+        <a class="btn btn-primary btn-sm topbar-cta" href="{{ url_for('capture') }}">＋ Record Play</a>
+      </header>
+
+      <main class="content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+          <div class="flash-stack">
+            {% for category, message in messages %}
+            <div class="flash flash-{{ category }}" role="status">
+              <span>{{ message }}</span>
+              <button class="flash-close" aria-label="Dismiss">×</button>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

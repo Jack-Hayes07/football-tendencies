@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Tendencies{% endblock %}
+{% macro rate_cell(value) -%}
+  <td class="num"><div class="mini-bar"><div class="mini-fill {{ 'bar-good' if value >= 50 else ('bar-negative' if value < 35) }}" style="width: {{ value }}%;"></div></div>{{ value }}%</td>
+{%- endmacro %}
+{% macro sample(n) -%}
+  {% if n < 5 %}<span class="pill pill-warn" title="Small sample: be careful drawing conclusions">small sample</span>{% endif %}
+{%- endmacro %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Tendencies Analysis</p>
+    <h1>{% if scope == 'all' %}All Games Combined{% elif scope_game %}vs {{ scope_game.opponent }}{% else %}No Game Selected{% endif %}</h1>
+  </div>
+</div>
+
+<section class="card filter-card">
+  <form method="get" action="{{ url_for('tendencies') }}" class="filters" data-auto-filter>
+    <div class="field">
+      <label for="f-scope">Game</label>
+      <select id="f-scope" name="scope">
+        {% for g in all_games %}
+        <option value="{{ g.id }}" {{ 'selected' if scope != 'all' and scope_game and g.id == scope_game.id }}>vs {{ g.opponent }} ({{ g.game_date }})</option>
+        {% endfor %}
+        <option value="all" {{ 'selected' if scope == 'all' }}>All games combined</option>
+      </select>
+    </div>
+    <div class="field"><label for="f-quarter">Quarter</label>
+      <select id="f-quarter" name="quarter"><option value="">Any</option>
+        {% for q in options.quarters %}<option value="{{ q }}" {{ 'selected' if filters.quarter == q }}>{{ 'OT' if q == 'OT' else 'Q' ~ q }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="f-down">Down</label>
+      <select id="f-down" name="down"><option value="">Any</option>
+        {% for d in ['1','2','3','4'] %}<option value="{{ d }}" {{ 'selected' if filters.down == d }}>{{ d }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="f-distance">Distance</label>
+      <select id="f-distance" name="distance"><option value="">Any</option>
+        {% for d, label in [('Short','Short (1 to 3)'),('Medium','Medium (4 to 6)'),('Long','Long (7+)')] %}<option value="{{ d }}" {{ 'selected' if filters.distance == d }}>{{ label }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="f-formation">Formation</label>
+      <select id="f-formation" name="formation"><option value="">Any</option>
+        {% for f in options.formations %}<option value="{{ f }}" {{ 'selected' if filters.formation == f }}>{{ f }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="f-motion">Motion</label>
+      <select id="f-motion" name="motion"><option value="">Any</option>
+        {% for m in options.motions %}<option value="{{ m }}" {{ 'selected' if filters.motion == m }}>{{ m }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="f-hash">Hash</label>
+      <select id="f-hash" name="field_boundary"><option value="">Any</option>
+        {% for h in ['Field','Boundary'] %}<option value="{{ h }}" {{ 'selected' if filters.field_boundary == h }}>{{ h }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="f-type">Run / Pass</label>
+      <select id="f-type" name="play_type"><option value="">Any</option>
+        {% for t in ['Run','Pass'] %}<option value="{{ t }}" {{ 'selected' if filters.play_type == t }}>{{ t }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="f-zone">Field Position</label>
+      <select id="f-zone" name="field_zone"><option value="">Any</option>
+        {% for z in options.zones %}<option value="{{ z }}" {{ 'selected' if filters.field_zone == z }}>{{ z }}</option>{% endfor %}
+      </select></div>
+    <div class="filter-actions">
+      <button class="btn btn-primary btn-sm" type="submit">Apply</button>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('tendencies', scope=scope) }}">Clear</a>
+    </div>
+  </form>
+  <p class="sample-note">Using <strong>{{ count }}</strong> of {{ total }} plays. Rows with fewer than 5 plays are marked as a small sample.</p>
+</section>
+
+{% if count == 0 %}
+<div class="empty-state small-empty">
+  <div class="empty-icon">🔍</div>
+  <h2>No plays match these filters</h2>
+  <p>Try clearing a filter or choosing a different game.</p>
+</div>
+{% else %}
+
+<section class="stat-grid">
+  <div class="stat-card"><span class="stat-label">1st Down Run / Pass</span><span class="stat-value">{{ situations.first_down.run_pct }}<small>/</small>{{ situations.first_down.pass_pct }}</span><span class="stat-sub">{{ situations.first_down.plays }} first down plays</span></div>
+  <div class="stat-card"><span class="stat-label">3rd Down Conv. (calc.)</span><span class="stat-value">{{ situations.third_down_rate }}%</span><span class="stat-sub">{{ situations.third_down_made }} of {{ situations.third_down_attempts }}</span></div>
+  <div class="stat-card"><span class="stat-label">Red Zone Play Success</span><span class="stat-value">{{ situations.red_zone_rate }}%</span><span class="stat-sub">{{ situations.red_zone_success }} of {{ situations.red_zone_plays }} plays · {{ situations.red_zone_tds }} TD</span></div>
+  <div class="stat-card"><span class="stat-label">Run / Pass Balance</span><span class="stat-value">{{ situations.run_pct }}<small>/</small>{{ situations.pass_pct }}</span><span class="stat-sub">{{ count }} plays</span></div>
+  <div class="stat-card"><span class="stat-label">Explosive Plays</span><span class="stat-value positive">{{ situations.explosive_total }}</span><span class="stat-sub">{{ situations.explosive_runs }} runs (10+) · {{ situations.explosive_passes }} passes (20+)</span></div>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Down and Distance Tendencies</h2>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Situation</th><th class="num">Plays</th><th class="num">Run %</th><th class="num">Pass %</th><th class="num">Avg Yds</th><th class="num">Success</th></tr></thead>
+      <tbody>
+        {% for r in down_distance %}
+        <tr>
+          <td><strong>{{ r.label }}</strong> {{ sample(r.plays) }}</td>
+          <td class="num">{{ r.plays }}</td>
+          <td class="num"><span class="split"><span class="split-run" style="width: {{ r.run_pct }}%;"></span></span>{{ r.run_pct }}%</td>
+          <td class="num">{{ r.pass_pct }}%</td>
+          <td class="num {{ 'positive' if r.avg_yards >= 4 else ('negative' if r.avg_yards < 0) }}">{{ r.avg_yards }}</td>
+          {{ rate_cell(r.success_rate) }}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="two-col">
+  <section class="card">
+    <h2 class="card-title">Formation Tendencies</h2>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Formation</th><th class="num">Plays</th><th class="num">Run %</th><th class="num">Pass %</th><th class="num">Avg</th><th class="num">Success</th></tr></thead>
+        <tbody>
+          {% for r in formations %}
+          <tr>
+            <td><strong>{{ r.formation }}</strong> {{ sample(r.plays) }}</td>
+            <td class="num">{{ r.plays }}</td>
+            <td class="num">{{ r.run_pct }}%</td>
+            <td class="num">{{ r.pass_pct }}%</td>
+            <td class="num">{{ r.avg_yards }}</td>
+            {{ rate_cell(r.success_rate) }}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Play Effectiveness</h2>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Play</th><th class="num">Att</th><th class="num">Yds</th><th class="num">Avg</th><th class="num">TD</th><th class="num">Success</th></tr></thead>
+        <tbody>
+          {% for r in effectiveness %}
+          <tr>
+            <td><strong>{{ r.play_name }}</strong> {{ sample(r.attempts) }}</td>
+            <td class="num">{{ r.attempts }}</td>
+            <td class="num {{ 'negative' if r.total_yards < 0 }}">{{ r.total_yards }}</td>
+            <td class="num">{{ r.avg_yards }}</td>
+            <td class="num">{{ r.touchdowns }}</td>
+            {{ rate_cell(r.success_rate) }}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<p class="muted small footnote">Success: 1st down gains 50% of the distance, 2nd down 70%, 3rd and 4th down 100%. Touchdowns succeed and turnovers fail. Plays marked "exclude yards" are left out of yardage and success numbers. Red zone figures are play success rates, not drive scoring rates, because the app does not track drives.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+{% if not game %}
+  <div class="empty-state">
+    <div class="empty-icon">🏈</div>
+    <h1>Welcome to Football Tendencies</h1>
+    <p>Create your first game to start recording plays. Your dashboard fills in automatically as plays are saved.</p>
+    <a class="btn btn-primary" href="{{ url_for('games') }}">Create a Game</a>
+    <p class="muted small">Want demo data? Run <code>python seed_data.py</code> in the terminal.</p>
+  </div>
+{% else %}
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">{{ game.home_away }} · {{ game.game_date }} · {{ game.location }}</p>
+      <h1>vs {{ game.opponent }}</h1>
+    </div>
+    <div class="actions">
+      <a class="btn btn-primary" href="{{ url_for('capture') }}">＋ Record Play</a>
+      <a class="btn btn-ghost" href="{{ url_for('tendencies') }}">View Tendencies</a>
+      <a class="btn btn-ghost" href="{{ url_for('export_csv', game_id=game.id) }}">Export CSV</a>
+      <a class="btn btn-ghost" href="{{ url_for('report', game_id=game.id) }}">Print Summary</a>
+    </div>
+  </div>
+
+  {% if stats.total_plays == 0 %}
+  <div class="empty-state small-empty">
+    <div class="empty-icon">📋</div>
+    <h2>No plays recorded for this game yet</h2>
+    <p>Record your first play and every stat on this page will calculate automatically.</p>
+    <a class="btn btn-primary" href="{{ url_for('capture') }}">Record First Play</a>
+  </div>
+  {% else %}
+  <section class="stat-grid">
+    <div class="stat-card"><span class="stat-label">Total Plays</span><span class="stat-value">{{ stats.total_plays }}</span></div>
+    <div class="stat-card"><span class="stat-label">Total Yards</span><span class="stat-value">{{ stats.total_yards }}</span></div>
+    <div class="stat-card"><span class="stat-label">Rushing Yards</span><span class="stat-value">{{ stats.rushing_yards }}</span></div>
+    <div class="stat-card"><span class="stat-label">Passing Yards</span><span class="stat-value">{{ stats.passing_yards }}</span><span class="stat-sub">{{ stats.completion_pct }}% completions</span></div>
+    <div class="stat-card"><span class="stat-label">Yards / Play</span><span class="stat-value">{{ stats.yards_per_play }}</span></div>
+    <div class="stat-card"><span class="stat-label">Run %</span><span class="stat-value">{{ stats.run_pct }}%</span><span class="stat-sub">{{ stats.run_count }} runs</span></div>
+    <div class="stat-card"><span class="stat-label">Pass %</span><span class="stat-value">{{ stats.pass_pct }}%</span><span class="stat-sub">{{ stats.pass_count }} passes</span></div>
+    <div class="stat-card"><span class="stat-label">Touchdowns</span><span class="stat-value positive">{{ stats.touchdowns }}</span></div>
+    <div class="stat-card"><span class="stat-label">Turnovers</span><span class="stat-value {{ 'negative' if stats.turnovers else '' }}">{{ stats.turnovers }}</span></div>
+    <div class="stat-card"><span class="stat-label">3rd Down Conv. (calc.)</span><span class="stat-value">{{ stats.third_down_rate }}%</span><span class="stat-sub">{{ stats.third_down_made }} of {{ stats.third_down_attempts }}</span></div>
+    <div class="stat-card"><span class="stat-label">Success Rate</span><span class="stat-value">{{ stats.success_rate }}%</span><span class="stat-sub">{{ stats.success_count }} of {{ stats.success_measured }} plays</span></div>
+    <div class="stat-card"><span class="stat-label">Explosive Plays</span><span class="stat-value positive">{{ stats.explosives }}</span><span class="stat-sub">Run 10+ / Pass 20+</span></div>
+  </section>
+
+  <section class="chart-grid">
+    <div class="card">
+      <h2 class="card-title">Run vs Pass</h2>
+      <div class="donut-wrap">
+        <div class="donut" style="--run: {{ stats.run_pct }};">
+          <div class="donut-hole"><strong>{{ stats.total_plays }}</strong><span>plays</span></div>
+        </div>
+        <ul class="legend">
+          <li><span class="swatch swatch-run"></span>Run {{ stats.run_pct }}% ({{ stats.run_count }})</li>
+          <li><span class="swatch swatch-pass"></span>Pass {{ stats.pass_pct }}% ({{ stats.pass_count }})</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">Yards by Quarter</h2>
+      {% set max_q = stats.yards_by_quarter | map(attribute='yards') | map('abs') | max %}
+      <div class="column-chart">
+        {% for q in stats.yards_by_quarter %}
+        <div class="column">
+          <span class="column-value {{ 'negative' if q.yards < 0 }}">{{ q.yards }}</span>
+          <div class="column-track"><div class="column-bar {{ 'bar-negative' if q.yards < 0 }}" style="height: {{ ((q.yards | abs) / max_q * 100) if max_q else 0 }}%;"></div></div>
+          <span class="column-label">{{ 'OT' if q.quarter == 'OT' else 'Q' ~ q.quarter }}</span>
+          <span class="column-sub">{{ q.plays }} plays</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">Most Called Plays</h2>
+      {% set max_att = stats.top_plays[0].attempts if stats.top_plays else 1 %}
+      {% for row in stats.top_plays %}
+      <div class="bar-row">
+        <div class="bar-head"><span>{{ row.play_name }}</span><span class="muted">{{ row.attempts }} calls</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width: {{ row.attempts / max_att * 100 }}%;"></div></div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">Formation Usage</h2>
+      {% set max_f = stats.formations[0].plays if stats.formations else 1 %}
+      {% for row in stats.formations %}
+      <div class="bar-row">
+        <div class="bar-head"><span>{{ row.formation }}</span><span class="muted">{{ row.plays }} plays · {{ row.run_pct }}% run</span></div>
+        <div class="bar-track"><div class="bar-fill bar-alt" style="width: {{ row.plays / max_f * 100 }}%;"></div></div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="card card-wide">
+      <h2 class="card-title">Average Yards by Play <span class="muted small">(plays called 2+ times)</span></h2>
+      {% if stats.best_avg_plays %}
+        {% set max_avg = stats.best_avg_plays | map(attribute='avg_yards') | map('abs') | max %}
+        {% for row in stats.best_avg_plays %}
+        <div class="bar-row">
+          <div class="bar-head"><span>{{ row.play_name }}</span><span class="{{ 'positive' if row.avg_yards >= 4 else ('negative' if row.avg_yards < 2 else '') }}">{{ row.avg_yards }} yds avg · {{ row.attempts }} att</span></div>
+          <div class="bar-track"><div class="bar-fill {{ 'bar-good' if row.avg_yards >= 4 else ('bar-negative' if row.avg_yards < 2 else '') }}" style="width: {{ ((row.avg_yards | abs) / max_avg * 100) if max_avg else 0 }}%;"></div></div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="muted">Call a play at least twice to see its average here.</p>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+{% endif %}
+{% endblock %}

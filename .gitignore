@@ -1,0 +1,21 @@
+# Secrets
+.env
+
+# Virtual environments
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Local databases (real game data stays on your computer)
+*.db
+*.sqlite
+*.sqlite3
+
+# OS files
+.DS_Store
+
+# Local presentation notes (kept on my computer only)
+presentation/
